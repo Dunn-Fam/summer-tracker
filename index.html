@@ -7,12 +7,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Summer Tracker">
 <title>Summer Adventure Tracker</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   :root{
-    --yellow:#FFD60A;--sky:#3B9EFF;--coral:#FF6B35;--green:#22C55E;--blue:#3B9EFF;--orange:#FF6B35;
+    --coral:#FF6B35;--green:#22C55E;--sky:#3B9EFF;--orange:#F97316;
     --bg:#FFF9F0;--card:#FFFFFF;--text:#1A1A2E;--muted:#6B7280;--border:#E5E7EB;
     --font-display:'Nunito',sans-serif;--font-body:'Nunito Sans',sans-serif;
   }
@@ -22,19 +23,31 @@
   .screen{flex:1;overflow-y:auto;padding:16px 16px 90px;-webkit-overflow-scrolling:touch}
   .screen::-webkit-scrollbar{display:none}
 
+  /* Sync indicator */
+  #sync-bar{position:fixed;top:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;z-index:300;text-align:center;font-size:12px;font-weight:700;padding:6px;transition:all 0.3s}
+  #sync-bar.syncing{background:#3B9EFF;color:#fff}
+  #sync-bar.synced{background:#22C55E;color:#fff}
+  #sync-bar.error{background:#EF4444;color:#fff}
+  #sync-bar.hidden{display:none}
+
   .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;background:#fff;border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom,8px)}
   .nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;background:none;border:none;cursor:pointer;font-family:var(--font-body);font-size:10px;font-weight:600;color:var(--muted);transition:color 0.2s}
   .nav-btn.active{color:#FF6B35}
   .nav-emoji{font-size:22px;line-height:1}
 
-  .header{background:linear-gradient(135deg,#FFD60A 0%,#FF6B35 100%);border-radius:20px;padding:16px;margin-bottom:16px;text-align:center}
+  .header{border-radius:20px;padding:16px;margin-bottom:16px;text-align:center}
   .header h1{font-family:var(--font-display);font-size:24px;font-weight:900;color:#fff;text-shadow:0 2px 4px rgba(0,0,0,0.15)}
   .header p{font-size:13px;color:rgba(255,255,255,0.85);font-weight:600;margin-top:2px}
+  .header-home{background:linear-gradient(135deg,#FFD60A,#FF6B35)}
+  .header-chores{background:linear-gradient(135deg,#3B9EFF,#60A5FA)}
+  .header-store{background:linear-gradient(135deg,#F59E0B,#FBBF24)}
+  .header-bucket{background:linear-gradient(135deg,#22C55E,#4ADE80)}
+  .header-parent{background:linear-gradient(135deg,#6D28D9,#8B5CF6)}
 
   .card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 4px 16px rgba(0,0,0,0.06);border:1.5px solid var(--border)}
   .card-title{font-family:var(--font-display);font-size:16px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px}
 
-  .boy-card{border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 4px 20px rgba(0,0,0,0.08);border:none;color:#fff;position:relative;overflow:hidden}
+  .boy-card{border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 4px 20px rgba(0,0,0,0.08);color:#fff;position:relative;overflow:hidden}
   .boy-card::after{content:'';position:absolute;right:-20px;bottom:-20px;width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,0.1)}
   .boy-card-olen{background:linear-gradient(135deg,#16A34A,#22C55E)}
   .boy-card-lincoln{background:linear-gradient(135deg,#1D4ED8,#3B82F6)}
@@ -94,16 +107,14 @@
   .hist-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:13px}
   .hist-item:last-child{border-bottom:none}
 
-  @keyframes popIn{0%{transform:scale(0.8);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
   @keyframes burst{0%{transform:scale(1)}30%{transform:scale(1.12)}60%{transform:scale(0.97)}100%{transform:scale(1)}}
-  @keyframes celebrate{0%{transform:scale(1) rotate(0deg)}25%{transform:scale(1.1) rotate(-3deg)}50%{transform:scale(1.05) rotate(3deg)}75%{transform:scale(1.08) rotate(-2deg)}100%{transform:scale(1) rotate(0deg)}}
+  @keyframes celebrate{0%{transform:scale(1) rotate(0deg)}25%{transform:scale(1.1) rotate(-3deg)}50%{transform:scale(1.05) rotate(3deg)}100%{transform:scale(1) rotate(0deg)}}
   @keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
-  .pop{animation:popIn 0.35s ease forwards}
   .burst{animation:burst 0.4s ease}
   .celebrate{animation:celebrate 0.6s ease}
   .slide-up{animation:slideUp 0.3s ease}
 
-  .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#1A1A2E;color:#fff;padding:12px 20px;border-radius:16px;font-weight:700;font-size:14px;z-index:200;animation:slideUp 0.3s ease;max-width:300px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.2)}
+  .toast{position:fixed;top:48px;left:50%;transform:translateX(-50%);background:#1A1A2E;color:#fff;padding:12px 20px;border-radius:16px;font-weight:700;font-size:14px;z-index:200;animation:slideUp 0.3s ease;max-width:300px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.2)}
 
   .home-banner{background:linear-gradient(135deg,#3B9EFF,#60A5FA);border-radius:16px;padding:12px 16px;margin-bottom:12px;color:#fff;display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600}
   .banner-close{margin-left:auto;background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:700}
@@ -112,110 +123,183 @@
   .inp:focus{border-color:#FF6B35}
 
   .sec-title{font-family:var(--font-display);font-size:18px;font-weight:900;margin-bottom:14px;color:var(--text)}
-
   .redeem-badge{padding:4px 10px;border-radius:20px;font-size:11px;font-weight:800;color:#fff;display:inline-block}
-  .badge-olen{background:#16A34A}
-  .badge-lincoln{background:#1D4ED8}
-  .badge-eli{background:#EA580C}
-
+  .badge-olen{background:#16A34A}.badge-lincoln{background:#1D4ED8}.badge-eli{background:#EA580C}
   .scroll-list{max-height:300px;overflow-y:auto}
   .scroll-list::-webkit-scrollbar{display:none}
-
   label{font-size:13px;font-weight:700;color:var(--muted);display:block;margin-bottom:6px;margin-top:12px}
+
+  /* Loading screen */
+  #loading{position:fixed;inset:0;background:linear-gradient(135deg,#FFD60A,#FF6B35);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;transition:opacity 0.5s}
+  #loading.fade{opacity:0;pointer-events:none}
+  #loading h2{font-family:'Nunito',sans-serif;font-size:28px;font-weight:900;color:#fff;margin-top:16px;text-shadow:0 2px 4px rgba(0,0,0,0.15)}
+  #loading p{color:rgba(255,255,255,0.85);font-weight:600;margin-top:8px}
+  .spinner{width:48px;height:48px;border:5px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div id="app">
+
+<div id="loading">
+  <div style="font-size:56px">☀️</div>
+  <h2>Summer Tracker</h2>
+  <p>Connecting...</p>
+  <div style="margin-top:20px" class="spinner"></div>
+</div>
+
+<div id="sync-bar" class="hidden"></div>
+
+<div id="app" style="display:none">
   <div id="screen" class="screen"></div>
   <nav class="bottom-nav" id="bottom-nav"></nav>
 </div>
 
 <script>
+// ── Firebase setup ──────────────────────────────────────────────
+const firebaseConfig = {
+  databaseURL: "https://summer-tracker-12d2b-default-rtdb.firebaseio.com"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const rootRef = db.ref('summerTracker');
+
+// ── Defaults ────────────────────────────────────────────────────
 const BOYS = [
-  {id:'olen',name:'Olen',emoji:'🤠',colorClass:'olen',color:'#22C55E',grad:'linear-gradient(135deg,#16A34A,#22C55E)'},
-  {id:'lincoln',name:'Lincoln',emoji:'🏄',colorClass:'lincoln',color:'#3B82F6',grad:'linear-gradient(135deg,#1D4ED8,#3B82F6)'},
-  {id:'eli',name:'Eli',emoji:'⚡',colorClass:'eli',color:'#F97316',grad:'linear-gradient(135deg,#EA580C,#F97316)'},
+  {id:'olen',   name:'Olen',    emoji:'🤠', colorClass:'olen',    color:'#22C55E', grad:'linear-gradient(135deg,#16A34A,#22C55E)'},
+  {id:'lincoln',name:'Lincoln', emoji:'🏄', colorClass:'lincoln', color:'#3B82F6', grad:'linear-gradient(135deg,#1D4ED8,#3B82F6)'},
+  {id:'eli',    name:'Eli',     emoji:'⚡', colorClass:'eli',     color:'#F97316', grad:'linear-gradient(135deg,#EA580C,#F97316)'},
 ];
 
 const DEFAULT_CHORES = [
-  {id:'bed',name:'Make Bed',pts:10},
-  {id:'dishes',name:'Dishes',pts:15},
-  {id:'vacuum',name:'Vacuum',pts:20},
-  {id:'trash',name:'Take Out Trash',pts:15},
-  {id:'laundry',name:'Laundry',pts:25},
-  {id:'yard',name:'Yard Work',pts:30},
-  {id:'bathroom',name:'Clean Bathroom',pts:25},
-  {id:'living',name:'Pick Up Living Room',pts:10},
+  {id:'bed',     name:'Make Bed',           pts:10},
+  {id:'dishes',  name:'Dishes',             pts:15},
+  {id:'vacuum',  name:'Vacuum',             pts:20},
+  {id:'trash',   name:'Take Out Trash',     pts:15},
+  {id:'laundry', name:'Laundry',            pts:25},
+  {id:'yard',    name:'Yard Work',          pts:30},
+  {id:'bathroom',name:'Clean Bathroom',     pts:25},
+  {id:'living',  name:'Pick Up Living Room',pts:10},
 ];
 
 const DEFAULT_REWARDS = [
-  {id:'screen',name:'30 Min Screen Time',pts:50},
-  {id:'latenight',name:'Stay Up 30 Min Late',pts:75},
-  {id:'dinner',name:'Pick Dinner',pts:100},
-  {id:'sonic',name:'Trip to Sonic',pts:125},
-  {id:'cash',name:'Small Cash $1',pts:150},
-  {id:'sleepover',name:'Friend Sleepover',pts:200},
-  {id:'movie',name:'Choose a Movie',pts:80},
+  {id:'screen',    name:'30 Min Screen Time',  pts:50},
+  {id:'latenight', name:'Stay Up 30 Min Late', pts:75},
+  {id:'dinner',    name:'Pick Dinner',         pts:100},
+  {id:'sonic',     name:'Trip to Sonic',       pts:125},
+  {id:'cash',      name:'Small Cash $1',       pts:150},
+  {id:'sleepover', name:'Friend Sleepover',    pts:200},
+  {id:'movie',     name:'Choose a Movie',      pts:80},
 ];
 
 const DEFAULT_BUCKET = [
-  {id:'lake',text:'Go to the Lake',done:false},
-  {id:'movies',text:'See a Movie',done:false},
-  {id:'camping',text:'Go Camping',done:false},
-  {id:'campfire',text:'Backyard Campfire',done:false},
-  {id:'balloons',text:'Water Balloon Fight',done:false},
-  {id:'zoo',text:'Visit a Zoo',done:false},
-  {id:'bike',text:'Bike Ride',done:false},
-  {id:'icecream',text:'Make Homemade Ice Cream',done:false},
-  {id:'fishing',text:'Go Fishing',done:false},
-  {id:'golf',text:'Play Mini Golf',done:false},
-  {id:'slip',text:'Slip-N-Slide Day',done:false},
-  {id:'drive',text:'Drive-In Movie',done:false},
-  {id:'market',text:'Farmers Market',done:false},
-  {id:'fireworks',text:'Fireworks Show',done:false},
-  {id:'gamenight',text:'Family Game Night',done:false},
+  {id:'lake',      text:'Go to the Lake',           done:false},
+  {id:'movies',    text:'See a Movie',               done:false},
+  {id:'camping',   text:'Go Camping',                done:false},
+  {id:'campfire',  text:'Backyard Campfire',         done:false},
+  {id:'balloons',  text:'Water Balloon Fight',       done:false},
+  {id:'zoo',       text:'Visit a Zoo',               done:false},
+  {id:'bike',      text:'Bike Ride',                 done:false},
+  {id:'icecream',  text:'Make Homemade Ice Cream',   done:false},
+  {id:'fishing',   text:'Go Fishing',                done:false},
+  {id:'golf',      text:'Play Mini Golf',            done:false},
+  {id:'slip',      text:'Slip-N-Slide Day',          done:false},
+  {id:'drive',     text:'Drive-In Movie',            done:false},
+  {id:'market',    text:'Farmers Market',            done:false},
+  {id:'fireworks', text:'Fireworks Show',            done:false},
+  {id:'gamenight', text:'Family Game Night',         done:false},
 ];
 
+// ── App state (mirror of Firebase) ──────────────────────────────
 let S = {};
+let isFirstLoad = true;
+let syncTimeout = null;
 
-function loadState() {
-  const saved = localStorage.getItem('summerTracker');
-  if (saved) { try { S = JSON.parse(saved); } catch(e) { S = {}; } }
-  if (!S.points) S.points = {olen:0,lincoln:0,eli:0};
-  if (!S.chores) S.chores = DEFAULT_CHORES.map(c=>({...c}));
-  if (!S.rewards) S.rewards = DEFAULT_REWARDS.map(r=>({...r}));
-  if (!S.bucket) S.bucket = DEFAULT_BUCKET.map(b=>({...b}));
-  if (!S.completedToday) S.completedToday = {};
-  if (!S.streakDate) S.streakDate = null;
-  if (!S.streak) S.streak = 0;
-  if (!S.redemptions) S.redemptions = [];
-  if (!S.pointHistory) S.pointHistory = {olen:[],lincoln:[],eli:[]};
-  if (!S.pin) S.pin = '1234';
-  if (!S.bannerDismissed) S.bannerDismissed = false;
-  if (!S.lastChoreDate) S.lastChoreDate = null;
+function getDefaults() {
+  return {
+    points:        {olen:0, lincoln:0, eli:0},
+    chores:        DEFAULT_CHORES.map(c=>({...c})),
+    rewards:       DEFAULT_REWARDS.map(r=>({...r})),
+    bucket:        DEFAULT_BUCKET.map(b=>({...b})),
+    completedToday:{},
+    streak:        0,
+    streakDate:    null,
+    lastChoreDate: null,
+    redemptions:   [],
+    pointHistory:  {olen:[], lincoln:[], eli:[]},
+    pin:           '1234',
+    bannerDismissed: false,
+  };
+}
 
+// ── Firebase sync ───────────────────────────────────────────────
+function saveState() {
+  showSyncBar('syncing');
+  rootRef.set(S)
+    .then(()=> showSyncBar('synced'))
+    .catch(()=> showSyncBar('error'));
+}
+
+function showSyncBar(status) {
+  const bar = document.getElementById('sync-bar');
+  clearTimeout(syncTimeout);
+  bar.className = status;
+  if (status === 'syncing') { bar.textContent = '🔄 Syncing...'; }
+  else if (status === 'synced') { bar.textContent = '✓ Synced across all devices'; syncTimeout = setTimeout(()=>{ bar.className='hidden'; }, 2000); }
+  else { bar.textContent = '⚠️ Sync error — check connection'; }
+}
+
+// Listen for real-time changes from Firebase
+rootRef.on('value', snapshot => {
+  const data = snapshot.val();
+  if (!data) {
+    // First time ever — write defaults
+    S = getDefaults();
+    checkDailyReset();
+    saveState();
+  } else {
+    S = data;
+    // Ensure all keys exist (app updates)
+    const defaults = getDefaults();
+    let dirty = false;
+    for (const key of Object.keys(defaults)) {
+      if (S[key] === undefined || S[key] === null) { S[key] = defaults[key]; dirty = true; }
+    }
+    // Ensure pointHistory keys
+    for (const b of BOYS) {
+      if (!S.pointHistory[b.id]) { S.pointHistory[b.id] = []; dirty = true; }
+    }
+    checkDailyReset();
+    if (dirty) saveState();
+  }
+
+  if (isFirstLoad) {
+    isFirstLoad = false;
+    document.getElementById('loading').classList.add('fade');
+    setTimeout(()=>{ document.getElementById('loading').style.display='none'; }, 500);
+    document.getElementById('app').style.display = 'flex';
+    render();
+  } else {
+    // Remote update — re-render without overwriting
+    renderScreen();
+  }
+});
+
+function checkDailyReset() {
   const today = new Date().toDateString();
   if (S.lastChoreDate !== today) {
     S.completedToday = {};
     S.lastChoreDate = today;
-    saveState();
   }
-  updateStreak();
-}
-
-function saveState() {
-  localStorage.setItem('summerTracker', JSON.stringify(S));
 }
 
 function updateStreak() {
-  const yesterday = new Date(Date.now()-86400000).toDateString();
   const today = new Date().toDateString();
-  const hasChoreToday = Object.keys(S.completedToday).length > 0;
+  const yesterday = new Date(Date.now()-86400000).toDateString();
   if (S.streakDate === today) return;
-  if (hasChoreToday) {
-    S.streak = S.streakDate === yesterday ? S.streak + 1 : 1;
+  const hasChore = Object.keys(S.completedToday||{}).length > 0;
+  if (hasChore) {
+    S.streak = S.streakDate === yesterday ? (S.streak||0)+1 : 1;
     S.streakDate = today;
-    saveState();
   }
 }
 
@@ -223,13 +307,14 @@ function daysUntilAug31() {
   const now = new Date();
   const aug31 = new Date(now.getFullYear(), 7, 31);
   if (now > aug31) return 0;
-  return Math.ceil((aug31 - now) / (1000*60*60*24));
+  return Math.ceil((aug31-now)/(1000*60*60*24));
 }
 
 function choresDoneToday(boyId) {
-  return Object.keys(S.completedToday).filter(k=>k.endsWith('_'+boyId)).length;
+  return Object.keys(S.completedToday||{}).filter(k=>k.endsWith('_'+boyId)).length;
 }
 
+// ── UI state (local only) ────────────────────────────────────────
 let currentTab = 'home';
 let parentUnlocked = false;
 let pinInput = '';
@@ -239,58 +324,56 @@ let adjKid = 'olen', adjAmt = '', adjReason = '', newPin = '';
 let newChore = {name:'',pts:''}, newReward = {name:'',pts:''};
 let showHistory = null;
 
+// ── Helpers ──────────────────────────────────────────────────────
 function showToast(msg, dur=2200) {
-  const existing = document.querySelector('.toast');
-  if (existing) existing.remove();
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
   const t = document.createElement('div');
-  t.className = 'toast';
-  t.textContent = msg;
+  t.className='toast'; t.textContent=msg;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), dur);
+  setTimeout(()=>t.remove(), dur);
 }
 
 function animateEl(el, cls) {
-  el.classList.remove(cls);
-  void el.offsetWidth;
-  el.classList.add(cls);
-  setTimeout(() => el.classList.remove(cls), 700);
+  if (!el) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(()=>el.classList.remove(cls), 700);
 }
 
+// ── Render ───────────────────────────────────────────────────────
 function render() { renderNav(); renderScreen(); }
 
 function renderNav() {
   const tabs = [
-    {id:'home',emoji:'🏠',label:'Home'},
-    {id:'chores',emoji:'✅',label:'Chores'},
-    {id:'store',emoji:'🏪',label:'Store'},
-    {id:'bucket',emoji:'🪣',label:'Bucket List'},
-    {id:'parent',emoji:'🔐',label:'Parent'},
+    {id:'home',   emoji:'🏠', label:'Home'},
+    {id:'chores', emoji:'✅', label:'Chores'},
+    {id:'store',  emoji:'🏪', label:'Store'},
+    {id:'bucket', emoji:'🪣', label:'Bucket List'},
+    {id:'parent', emoji:'🔐', label:'Parent'},
   ];
   document.getElementById('bottom-nav').innerHTML = tabs.map(t=>`
     <button class="nav-btn ${currentTab===t.id?'active':''}" onclick="switchTab('${t.id}')">
-      <span class="nav-emoji">${t.emoji}</span>
-      <span>${t.label}</span>
-    </button>
-  `).join('');
+      <span class="nav-emoji">${t.emoji}</span><span>${t.label}</span>
+    </button>`).join('');
 }
 
 function switchTab(tab) {
-  if (tab === 'parent' && tab !== currentTab) { parentUnlocked = false; pinInput = ''; }
-  currentTab = tab;
-  render();
+  if (tab==='parent' && tab!==currentTab) { parentUnlocked=false; pinInput=''; }
+  currentTab=tab; render();
 }
 
 function renderScreen() {
   const el = document.getElementById('screen');
+  if (!el) return;
   switch(currentTab) {
-    case 'home': el.innerHTML = renderHome(); break;
+    case 'home':   el.innerHTML = renderHome();   break;
     case 'chores': el.innerHTML = renderChores(); break;
-    case 'store': el.innerHTML = renderStore(); break;
+    case 'store':  el.innerHTML = renderStore();  break;
     case 'bucket': el.innerHTML = renderBucket(); break;
     case 'parent': el.innerHTML = renderParent(); break;
   }
 }
 
+// ── HOME ─────────────────────────────────────────────────────────
 function renderHome() {
   const banner = !S.bannerDismissed ? `
     <div class="home-banner">
@@ -299,11 +382,11 @@ function renderHome() {
       <button class="banner-close" onclick="dismissBanner()">Got it!</button>
     </div>` : '';
 
-  const boyCards = BOYS.map(b => {
+  const boyCards = BOYS.map(b=>{
     const pts = S.points[b.id]||0;
     const done = choresDoneToday(b.id);
     return `
-      <div class="boy-card boy-card-${b.colorClass} slide-up" id="boycard-${b.id}">
+      <div class="boy-card boy-card-${b.colorClass} slide-up">
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
           <div>
             <div class="boy-name">${b.emoji} ${b.name}</div>
@@ -318,14 +401,14 @@ function renderHome() {
 
   return `
     ${banner}
-    <div class="header">
+    <div class="header header-home">
       <div style="font-size:32px">☀️</div>
       <h1>Summer Adventure Tracker</h1>
       <p>Olen • Lincoln • Eli</p>
     </div>
     <div class="stats-row">
       <div class="stat-card">
-        <div class="stat-val">🔥 ${S.streak}</div>
+        <div class="stat-val">🔥 ${S.streak||0}</div>
         <div class="stat-lbl">Day Streak!</div>
       </div>
       <div class="stat-card">
@@ -336,18 +419,14 @@ function renderHome() {
     ${boyCards}`;
 }
 
-function dismissBanner() { S.bannerDismissed = true; saveState(); render(); }
+function dismissBanner() { S.bannerDismissed=true; saveState(); render(); }
 
+// ── CHORES ───────────────────────────────────────────────────────
 function renderChores() {
-  const items = S.chores.map(c => {
-    const btns = BOYS.map(b => {
-      const done = S.completedToday[c.id+'_'+b.id];
-      return `<button
-        class="btn btn-sm ${done?'btn-gray':''}"
-        ${done?'disabled':''}
-        onclick="completeChore('${c.id}','${b.id}',this)"
-        style="${done?'':'background:'+b.color+';color:#fff;border:none'}"
-      >${done?'✓ Done':'⭐ '+b.name}</button>`;
+  const items = (S.chores||[]).map(c=>{
+    const btns = BOYS.map(b=>{
+      const done = (S.completedToday||{})[c.id+'_'+b.id];
+      return `<button class="btn btn-sm ${done?'btn-gray':''}" ${done?'disabled':''} onclick="completeChore('${c.id}','${b.id}')" style="${done?'':'background:'+b.color+';color:#fff;border:none'}">${done?'✓ Done':'⭐ '+b.name}</button>`;
     }).join('');
     return `
       <div class="chore-item" id="chore-${c.id}">
@@ -358,7 +437,7 @@ function renderChores() {
   }).join('');
 
   return `
-    <div class="header" style="background:linear-gradient(135deg,#3B9EFF,#60A5FA)">
+    <div class="header header-chores">
       <div style="font-size:28px">✅</div>
       <h1>Chore Engine</h1>
       <p>Complete chores to earn Adventure Points!</p>
@@ -368,27 +447,31 @@ function renderChores() {
 
 function completeChore(choreId, boyId) {
   const key = choreId+'_'+boyId;
-  if (S.completedToday[key]) return;
-  const chore = S.chores.find(c=>c.id===choreId);
+  if ((S.completedToday||{})[key]) return;
+  const chore = (S.chores||[]).find(c=>c.id===choreId);
   if (!chore) return;
+  if (!S.completedToday) S.completedToday={};
   S.completedToday[key] = new Date().toDateString();
-  S.points[boyId] = (S.points[boyId]||0) + chore.pts;
+  S.points[boyId] = (S.points[boyId]||0)+chore.pts;
+  if (!S.pointHistory[boyId]) S.pointHistory[boyId]=[];
   S.pointHistory[boyId].push({date:new Date().toLocaleDateString(),reason:'Completed: '+chore.name,change:+chore.pts,balance:S.points[boyId]});
-  updateStreak(); saveState();
+  updateStreak();
+  saveState();
   const choreEl = document.getElementById('chore-'+choreId);
-  if (choreEl) animateEl(choreEl,'burst');
+  animateEl(choreEl,'burst');
   const boy = BOYS.find(b=>b.id===boyId);
   showToast('🎉 '+boy.name+' earned '+chore.pts+' pts for '+chore.name+'!');
-  setTimeout(()=>render(), 400);
+  setTimeout(()=>renderScreen(), 400);
 }
 
+// ── STORE ────────────────────────────────────────────────────────
 function renderStore() {
   const kid = BOYS.find(b=>b.id===selectedKid);
   const pts = S.points[selectedKid]||0;
   const selector = BOYS.map(b=>`
     <button class="kid-btn ${selectedKid===b.id?'active-'+b.id:''}" onclick="selectKid('${b.id}')">${b.emoji} ${b.name}</button>`).join('');
-  const rewards = S.rewards.map(r=>{
-    const canAfford = pts >= r.pts;
+  const rewards = (S.rewards||[]).map(r=>{
+    const canAfford = pts>=r.pts;
     return `
       <div class="reward-card ${canAfford?'':'cant-afford'}" id="reward-${r.id}">
         <div class="reward-header">
@@ -400,13 +483,13 @@ function renderStore() {
         </button>
       </div>`;
   }).join('');
-  const history = [...S.redemptions].reverse().slice(0,10).map(r=>`
+  const history = [...(S.redemptions||[])].reverse().slice(0,10).map(r=>`
     <div class="hist-item">
       <div><span class="redeem-badge badge-${r.kid}">${r.kidName}</span> <span style="margin-left:6px;font-weight:600">${r.reward}</span></div>
       <div style="color:var(--muted)">${r.date}</div>
     </div>`).join('');
   return `
-    <div class="header" style="background:linear-gradient(135deg,#F59E0B,#FBBF24)">
+    <div class="header header-store">
       <div style="font-size:28px">🏪</div>
       <h1>Trading Post</h1>
       <p>Spend your Adventure Points!</p>
@@ -418,39 +501,42 @@ function renderStore() {
       <div style="font-size:13px;opacity:0.85;font-weight:600">${kid.name}'s Points Available</div>
     </div>
     ${rewards}
-    ${S.redemptions.length>0?`<div class="sec-title" style="margin-top:20px">📜 Redemption History</div><div class="card">${history}</div>`:''}`;
+    ${(S.redemptions||[]).length>0?`<div class="sec-title" style="margin-top:20px">📜 Redemption History</div><div class="card">${history}</div>`:''}`;
 }
 
-function selectKid(id) { selectedKid=id; render(); }
+function selectKid(id) { selectedKid=id; renderScreen(); }
 
 function redeemReward(rewardId) {
-  const reward = S.rewards.find(r=>r.id===rewardId);
+  const reward = (S.rewards||[]).find(r=>r.id===rewardId);
   if (!reward) return;
-  if ((S.points[selectedKid]||0) < reward.pts) return;
-  S.points[selectedKid] -= reward.pts;
+  if ((S.points[selectedKid]||0)<reward.pts) return;
+  S.points[selectedKid]-=reward.pts;
   const boy = BOYS.find(b=>b.id===selectedKid);
+  if (!S.redemptions) S.redemptions=[];
   S.redemptions.push({kid:selectedKid,kidName:boy.name,reward:reward.name,pts:reward.pts,date:new Date().toLocaleDateString()});
+  if (!S.pointHistory[selectedKid]) S.pointHistory[selectedKid]=[];
   S.pointHistory[selectedKid].push({date:new Date().toLocaleDateString(),reason:'Redeemed: '+reward.name,change:-reward.pts,balance:S.points[selectedKid]});
   saveState();
-  const el = document.getElementById('reward-'+rewardId);
-  if (el) animateEl(el,'celebrate');
+  animateEl(document.getElementById('reward-'+rewardId),'celebrate');
   showToast('🎉 Woohoo! '+boy.name+' got: '+reward.name+'!', 3000);
-  setTimeout(()=>render(), 500);
+  setTimeout(()=>renderScreen(), 500);
 }
 
+// ── BUCKET LIST ──────────────────────────────────────────────────
 function renderBucket() {
-  const done = S.bucket.filter(i=>i.done).length;
-  const pct = S.bucket.length ? Math.round((done/S.bucket.length)*100) : 0;
-  const list = S.bucket.map(item=>`
+  const bucket = S.bucket||[];
+  const done = bucket.filter(i=>i.done).length;
+  const pct = bucket.length ? Math.round((done/bucket.length)*100) : 0;
+  const list = bucket.map(item=>`
     <div class="bucket-item">
       <div class="bucket-check ${item.done?'done':''}" onclick="toggleBucket('${item.id}')">${item.done?'⭐':''}</div>
       <span class="bucket-text ${item.done?'done':''}">${item.text}</span>
     </div>`).join('');
   return `
-    <div class="header" style="background:linear-gradient(135deg,#22C55E,#4ADE80)">
+    <div class="header header-bucket">
       <div style="font-size:28px">🪣</div>
       <h1>Bucket List</h1>
-      <p>${done} of ${S.bucket.length} Adventures Done! 🌟</p>
+      <p>${done} of ${bucket.length} Adventures Done! 🌟</p>
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -470,24 +556,24 @@ function renderBucket() {
 }
 
 function toggleBucket(id) {
-  const item = S.bucket.find(i=>i.id===id);
-  if (item) { item.done=!item.done; saveState(); if(item.done) showToast('🌟 Adventure complete!'); render(); }
+  const item=(S.bucket||[]).find(i=>i.id===id);
+  if (item) { item.done=!item.done; saveState(); if(item.done) showToast('🌟 Adventure complete! Amazing!'); renderScreen(); }
 }
 
 function addBucketItem() {
-  const text = bucketNewItem.trim();
+  const text=bucketNewItem.trim();
   if (!text) return;
+  if (!S.bucket) S.bucket=[];
   S.bucket.push({id:'custom_'+Date.now(),text,done:false});
-  bucketNewItem=''; saveState(); render();
+  bucketNewItem=''; saveState(); renderScreen();
 }
 
-function renderParent() {
-  return parentUnlocked ? renderParentPortal() : renderPinScreen();
-}
+// ── PARENT PORTAL ────────────────────────────────────────────────
+function renderParent() { return parentUnlocked ? renderParentPortal() : renderPinScreen(); }
 
 function renderPinScreen() {
-  const dots = [0,1,2,3].map(i=>`<div class="pin-dot ${i<pinInput.length?'filled':''}"></div>`).join('');
-  const keys = [...'123456789',null,'0','⌫'].map(k=>{
+  const dots=[0,1,2,3].map(i=>`<div class="pin-dot ${i<pinInput.length?'filled':''}"></div>`).join('');
+  const keys=[...'123456789',null,'0','⌫'].map(k=>{
     if(k===null) return '<div></div>';
     return `<button class="pin-key" onclick="pinPress('${k}')">${k}</button>`;
   }).join('');
@@ -502,13 +588,13 @@ function renderPinScreen() {
 }
 
 function pinPress(key) {
-  if (key==='⌫') { pinInput=pinInput.slice(0,-1); }
-  else {
-    if (pinInput.length>=4) return;
+  if(key==='⌫'){pinInput=pinInput.slice(0,-1);}
+  else{
+    if(pinInput.length>=4) return;
     pinInput+=key;
-    if (pinInput.length===4) {
-      if (pinInput===S.pin) { parentUnlocked=true; pinInput=''; render(); }
-      else { showToast('❌ Wrong PIN. Try again!'); pinInput=''; setTimeout(()=>render(),300); }
+    if(pinInput.length===4){
+      if(pinInput===S.pin){parentUnlocked=true;pinInput='';render();}
+      else{showToast('❌ Wrong PIN. Try again!');pinInput='';setTimeout(()=>render(),300);}
       return;
     }
   }
@@ -516,37 +602,37 @@ function pinPress(key) {
 }
 
 function renderParentPortal() {
-  const pointAdj = BOYS.map(b=>`
+  const pointAdj=BOYS.map(b=>`
     <button class="kid-btn ${adjKid===b.id?'active-'+b.id:''}" onclick="setAdjKid('${b.id}')">${b.emoji} ${b.name}</button>`).join('');
-  const pointRows = BOYS.map(b=>`
+  const pointRows=BOYS.map(b=>`
     <div class="hist-item">
       <div>${b.emoji} <strong>${b.name}</strong></div>
       <div style="font-family:var(--font-display);font-weight:800;font-size:18px;color:${b.color}">${S.points[b.id]||0} pts</div>
     </div>`).join('');
-  const choreList = S.chores.map(c=>`
+  const choreList=(S.chores||[]).map(c=>`
     <div class="hist-item" style="align-items:center">
       <div><strong>${c.name}</strong> <span style="color:var(--muted);font-size:12px">${c.pts} pts</span></div>
       <button class="btn btn-danger" onclick="deleteChore('${c.id}')">🗑️</button>
     </div>`).join('');
-  const rewardList = S.rewards.map(r=>`
+  const rewardList=(S.rewards||[]).map(r=>`
     <div class="hist-item" style="align-items:center">
       <div><strong>${r.name}</strong> <span style="color:var(--muted);font-size:12px">${r.pts} pts</span></div>
       <button class="btn btn-danger" onclick="deleteReward('${r.id}')">🗑️</button>
     </div>`).join('');
 
-  let histSection = '';
-  if (showHistory) {
-    const boy = BOYS.find(b=>b.id===showHistory);
-    const hist = [...(S.pointHistory[showHistory]||[])].reverse().slice(0,20);
-    const rows = hist.length ? hist.map(h=>`
+  let histSection='';
+  if(showHistory){
+    const boy=BOYS.find(b=>b.id===showHistory);
+    const hist=[...(S.pointHistory[showHistory]||[])].reverse().slice(0,20);
+    const rows=hist.length?hist.map(h=>`
       <div class="hist-item" style="flex-direction:column;align-items:flex-start;gap:2px">
         <div style="display:flex;justify-content:space-between;width:100%">
           <span style="font-weight:600;font-size:13px">${h.reason}</span>
           <span style="color:${h.change>0?'#22C55E':'#EF4444'};font-weight:800">${h.change>0?'+':''}${h.change}</span>
         </div>
         <div style="color:var(--muted);font-size:11px">${h.date} · Balance: ${h.balance}</div>
-      </div>`).join('') : '<p style="color:var(--muted);text-align:center;font-size:14px;padding:12px 0">No history yet.</p>';
-    histSection = `
+      </div>`).join(''):'<p style="color:var(--muted);text-align:center;font-size:14px;padding:12px 0">No history yet.</p>';
+    histSection=`
       <div class="card">
         <div class="card-title">${boy.emoji} ${boy.name}'s History</div>
         <div class="scroll-list">${rows}</div>
@@ -555,15 +641,12 @@ function renderParentPortal() {
   }
 
   return `
-    <div class="header" style="background:linear-gradient(135deg,#6D28D9,#8B5CF6)">
+    <div class="header header-parent">
       <div style="font-size:28px">🔐</div>
       <h1>Parent Portal</h1>
       <p>Admin Controls</p>
     </div>
-    <div class="card">
-      <div class="card-title">💰 Current Points</div>
-      ${pointRows}
-    </div>
+    <div class="card"><div class="card-title">💰 Current Points</div>${pointRows}</div>
     <div class="card">
       <div class="card-title">✏️ Adjust Points</div>
       <div class="kid-selector">${pointAdj}</div>
@@ -611,48 +694,48 @@ function renderParentPortal() {
     <div style="height:20px"></div>`;
 }
 
-function setAdjKid(id) { adjKid=id; renderScreen(); }
-function viewHistory(id) { showHistory=id; renderScreen(); }
+function setAdjKid(id){adjKid=id;renderScreen();}
+function viewHistory(id){showHistory=id;renderScreen();}
 
-function adjustPoints() {
-  const amt = parseInt(adjAmt);
-  if (isNaN(amt)) { showToast('Enter a valid number!'); return; }
-  S.points[adjKid] = Math.max(0,(S.points[adjKid]||0)+amt);
-  const boy = BOYS.find(b=>b.id===adjKid);
+function adjustPoints(){
+  const amt=parseInt(adjAmt);
+  if(isNaN(amt)){showToast('Enter a valid number!');return;}
+  S.points[adjKid]=Math.max(0,(S.points[adjKid]||0)+amt);
+  const boy=BOYS.find(b=>b.id===adjKid);
+  if(!S.pointHistory[adjKid]) S.pointHistory[adjKid]=[];
   S.pointHistory[adjKid].push({date:new Date().toLocaleDateString(),reason:adjReason||'Manual adjustment',change:amt,balance:S.points[adjKid]});
-  adjAmt=''; adjReason=''; saveState();
+  adjAmt='';adjReason='';saveState();
   showToast('✓ '+boy.name+"'s points "+(amt>0?'increased':'decreased')+' by '+Math.abs(amt));
   renderScreen();
 }
 
-function addChore() {
-  const name=newChore.name.trim(), pts=parseInt(newChore.pts);
-  if (!name||isNaN(pts)||pts<1) { showToast('Fill in chore name and points!'); return; }
+function addChore(){
+  const name=newChore.name.trim(),pts=parseInt(newChore.pts);
+  if(!name||isNaN(pts)||pts<1){showToast('Fill in chore name and points!');return;}
+  if(!S.chores) S.chores=[];
   S.chores.push({id:'c_'+Date.now(),name,pts});
-  newChore={name:'',pts:''}; saveState(); renderScreen();
+  newChore={name:'',pts:''};saveState();renderScreen();
 }
 
-function deleteChore(id) { S.chores=S.chores.filter(c=>c.id!==id); saveState(); renderScreen(); }
+function deleteChore(id){S.chores=(S.chores||[]).filter(c=>c.id!==id);saveState();renderScreen();}
 
-function addReward() {
-  const name=newReward.name.trim(), pts=parseInt(newReward.pts);
-  if (!name||isNaN(pts)||pts<1) { showToast('Fill in reward name and points!'); return; }
+function addReward(){
+  const name=newReward.name.trim(),pts=parseInt(newReward.pts);
+  if(!name||isNaN(pts)||pts<1){showToast('Fill in reward name and points!');return;}
+  if(!S.rewards) S.rewards=[];
   S.rewards.push({id:'r_'+Date.now(),name,pts});
-  newReward={name:'',pts:''}; saveState(); renderScreen();
+  newReward={name:'',pts:''};saveState();renderScreen();
 }
 
-function deleteReward(id) { S.rewards=S.rewards.filter(r=>r.id!==id); saveState(); renderScreen(); }
+function deleteReward(id){S.rewards=(S.rewards||[]).filter(r=>r.id!==id);saveState();renderScreen();}
 
-function resetChores() { S.completedToday={}; saveState(); showToast("🔄 Today's chores have been reset!"); renderScreen(); }
+function resetChores(){S.completedToday={};saveState();showToast("🔄 Today's chores have been reset!");renderScreen();}
 
-function changePin() {
+function changePin(){
   const p=newPin.trim();
-  if (!/^\d{4}$/.test(p)) { showToast('PIN must be exactly 4 digits!'); return; }
-  S.pin=p; newPin=''; saveState(); showToast('🔑 PIN updated successfully!'); renderScreen();
+  if(!/^\d{4}$/.test(p)){showToast('PIN must be exactly 4 digits!');return;}
+  S.pin=p;newPin='';saveState();showToast('🔑 PIN updated!');renderScreen();
 }
-
-loadState();
-render();
 </script>
 </body>
 </html>
